@@ -105,6 +105,16 @@ node src\index.js help
 npm run link -- --phone 85291234567
 ```
 
+## View-once media and companion identity
+
+WhatsApp withholds view-once media from web/desktop-class linked devices.
+The default `companionIdentity: "android"` pairs as an Android companion so
+view-once photos/videos/voice notes are delivered and saved under
+`_view_once/`. This is experimental upstream and WhatsApp may close the path;
+Business accounts may be rejected. Changing identity requires re-pairing:
+stop the daemon, delete `auth/`, and run `npm run link` again. Set
+`companionIdentity: "desktop"` in `config.local.json` to revert.
+
 ## Always-on: Task Scheduler
 
 ### Quick register (PowerShell)

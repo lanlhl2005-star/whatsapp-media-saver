@@ -137,6 +137,7 @@ async function cmdLink(config, linkOpts = {}) {
         pairingRequestedForSock = false;
         const { sock } = await createSocket({
           authDir: config.authDir,
+          companionIdentity: config.companionIdentity,
           logger,
           printQr: true,
           qrImagePath,
@@ -251,6 +252,7 @@ async function cmdRun(config) {
   const start = async () => {
     const { sock } = await createSocket({
       authDir: config.authDir,
+      companionIdentity: config.companionIdentity,
       logger,
       printQr: true,
       qrImagePath: path.join(config.authDir, 'qr.png'),
