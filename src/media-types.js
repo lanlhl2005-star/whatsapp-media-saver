@@ -1,9 +1,12 @@
 /**
- * Classify Baileys message content into MVP media kinds.
- * MVP saves: image, video, document. Skips: audio, sticker, PTT/voice.
+ * Classify Baileys message content into media kinds.
+ * Saves all downloadable media: image, video, document (incl. Excel/CAD),
+ * audio, PTT/voice notes, and stickers. View-once / deleted segregation is
+ * handled by the pipeline, not by skipping kinds here.
  */
 
-const SAVE_KINDS = new Set(['image', 'video', 'document']);
+export const ALL_MEDIA_KINDS = ['image', 'video', 'document', 'audio', 'ptt', 'sticker'];
+const SAVE_KINDS = new Set(ALL_MEDIA_KINDS);
 
 /**
  * Unwrap ephemeral / view-once wrappers to the inner message object.
@@ -87,7 +90,7 @@ export function classifyMessage(message) {
   return { kind: 'other', content: inner, contentType: null, ...flags };
 }
 
-export function shouldSaveMediaKind(kind, allowed = ['image', 'video', 'document']) {
+export function shouldSaveMediaKind(kind, allowed = ALL_MEDIA_KINDS) {
   const allow = new Set(allowed?.length ? allowed : [...SAVE_KINDS]);
   return allow.has(kind);
 }

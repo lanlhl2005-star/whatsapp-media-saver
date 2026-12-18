@@ -1,6 +1,6 @@
 # WhatsApp media saver (Windows MVP)
 
-Local **linked-device** archive for WhatsApp. Uses [`@whiskeysockets/baileys`](https://github.com/WhiskeySockets/Baileys) over a WebSocket — **no Chromium**, no phone-session takeover. Saves **incoming** images, videos, and documents under:
+Local **linked-device** archive for WhatsApp. Uses [`@whiskeysockets/baileys`](https://github.com/WhiskeySockets/Baileys) over a WebSocket — **no Chromium**, no phone-session takeover. Saves **all incoming media** — images, videos, documents (including Excel and CAD files), audio, voice notes, and stickers — under:
 
 ```text
 F:\Scan\whatsapp media
@@ -139,7 +139,7 @@ Keep a user session available on the always-on machine (interactive logon task).
 
 | Saved | Skipped |
 | --- | --- |
-| Incoming **image**, **video**, **document** | Audio, stickers, voice notes / PTT |
+| Incoming **image**, **video**, **document** (Excel, CAD, PDF, …), **audio**, **voice notes / PTT**, **sticker** | Text-only messages (kept only as naming/context text) |
 | | Outgoing (`fromMe`) media |
 
 ### Layout

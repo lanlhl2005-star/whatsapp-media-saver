@@ -347,9 +347,7 @@ export function createPipeline(ctx) {
     await rememberText(msg);
 
     if (!shouldSaveMediaKind(classified.kind, config.mediaTypes)) {
-      if (['audio', 'sticker', 'ptt'].includes(classified.kind)) {
-        logger.debug({ kind: classified.kind, id: key.id }, 'skip media type');
-      }
+      logger.debug({ kind: classified.kind, id: key.id }, 'skip media type');
       return;
     }
 

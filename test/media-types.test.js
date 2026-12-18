@@ -18,13 +18,19 @@ test('classifies image/video/document as saveable', () => {
   assert.equal(shouldSaveMediaKind('document'), true);
 });
 
-test('skips audio, ptt, sticker', () => {
+test('saves audio, ptt, sticker too (all media)', () => {
   assert.equal(classifyMessage({ audioMessage: { ptt: false } }).kind, 'audio');
   assert.equal(classifyMessage({ audioMessage: { ptt: true } }).kind, 'ptt');
   assert.equal(classifyMessage({ stickerMessage: {} }).kind, 'sticker');
-  assert.equal(shouldSaveMediaKind('audio'), false);
-  assert.equal(shouldSaveMediaKind('ptt'), false);
-  assert.equal(shouldSaveMediaKind('sticker'), false);
+  assert.equal(shouldSaveMediaKind('audio'), true);
+  assert.equal(shouldSaveMediaKind('ptt'), true);
+  assert.equal(shouldSaveMediaKind('sticker'), true);
+  // View-once voice note is still saveable and flagged for segregation
+  const vo = classifyMessage({
+    viewOnceMessage: { message: { audioMessage: { ptt: true } } },
+  });
+  assert.equal(vo.kind, 'ptt');
+  assert.equal(vo.isViewOnce, true);
 });
 
 test('unwraps ephemeral / view-once', () => {

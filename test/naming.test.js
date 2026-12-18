@@ -75,6 +75,13 @@ test('extensionFromMeta', () => {
   assert.equal(extensionFromMeta({ fileName: 'Report.PDF' }), '.pdf');
   assert.equal(extensionFromMeta({ mimetype: 'image/jpeg' }), '.jpg');
   assert.equal(extensionFromMeta({ mediaType: 'video' }), '.mp4');
+  assert.equal(extensionFromMeta({ fileName: 'budget.xlsx' }), '.xlsx');
+  assert.equal(extensionFromMeta({ fileName: 'plan.dwg' }), '.dwg');
+  assert.equal(
+    extensionFromMeta({ mimetype: 'audio/ogg; codecs=opus', mediaType: 'ptt' }),
+    '.ogg',
+  );
+  assert.equal(extensionFromMeta({ mediaType: 'sticker' }), '.webp');
 });
 
 test('buildFileStem fallback', () => {

@@ -20,7 +20,7 @@ const DEFAULTS = {
   heartbeatPath: 'data/heartbeat.json',
   heartbeatStaleMs: 120_000,
   downloadRetryLimit: 5,
-  mediaTypes: ['image', 'video', 'document'],
+  mediaTypes: ['image', 'video', 'document', 'audio', 'ptt', 'sticker'],
 };
 
 function resolveMaybeRelative(p) {
