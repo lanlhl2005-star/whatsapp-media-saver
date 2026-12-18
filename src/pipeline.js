@@ -30,7 +30,7 @@ import {
   extensionFromMeta,
 } from './naming.js';
 import { deletedRelativeDir, resolveDestination } from './paths.js';
-import { downloadToFile } from './session.js';
+import { downloadToFile, downloadWithRetry } from './session.js';
 import { createDownloadQueue } from './download-queue.js';
 import { touchHeartbeat } from './heartbeat.js';
 import {
@@ -460,7 +460,7 @@ export function createPipeline(ctx) {
       const tmpName = `${Date.now()}_${shortId}${dest.ext}`;
       const tmpPath = path.join(tmpDir, tmpName);
       try {
-        await downloadToFile(sock, msg, tmpPath, logger);
+        await downloadWithRetry(() => downloadToFile(sock, msg, tmpPath, logger), { logger });
         fs.mkdirSync(dest.absoluteFolder, { recursive: true });
         // Re-check collision at commit time
         let finalAbs = dest.absoluteFile;

@@ -192,4 +192,40 @@ export async function downloadToFile(sock, waMessage, destPath, logger) {
   return destPath;
 }
 
+const TRANSIENT_DOWNLOAD_ERROR =
+  /terminated|econnreset|etimedout|econnaborted|socket hang up|fetch failed|network|http (429|5\d\d)/i;
+
+export function isTransientDownloadError(err) {
+  return TRANSIENT_DOWNLOAD_ERROR.test(err?.message || String(err || ''));
+}
+
+/**
+ * Download with immediate retries for transient network failures
+ * (e.g. "terminated" when the CDN connection drops mid-stream).
+ * The original message is only in memory, so retrying later from the
+ * database is not possible; retry now while we still have it.
+ */
+export async function downloadWithRetry(
+  downloadFn,
+  { attempts = 3, delaysMs = [2000, 5000], logger, sleep } = {},
+) {
+  const wait = sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await downloadFn(attempt);
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= attempts || !isTransientDownloadError(err)) throw err;
+      const delay = delaysMs[attempt - 1] ?? delaysMs[delaysMs.length - 1] ?? 2000;
+      logger?.warn?.(
+        { err: err?.message, attempt, attempts, delayMs: delay },
+        'download failed (transient) — retrying',
+      );
+      await wait(delay);
+    }
+  }
+  throw lastErr;
+}
+
 export { DisconnectReason };
