@@ -17,7 +17,7 @@
     "run": "node src/index.js run",
     "health": "node src/index.js health",
     "catchup": "node src/index.js catchup",
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test test/",
     "app:start": "electron .",
     "fetch-node": "node scripts/fetch-node.mjs",
     "stage-daemon": "node scripts/stage-daemon.mjs",
