@@ -32,12 +32,19 @@ fs.copyFileSync(path.join(root, 'config.json'), path.join(out, 'config.json'));
 fs.copyFileSync(path.join(root, 'package.json'), path.join(out, 'package.json'));
 
 // Production dependency directories only (excludes electron etc.).
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const listing = execFileSync(
-  npmCmd,
-  ['ls', '--omit=dev', '--all', '--parseable'],
-  { cwd: root, encoding: 'utf8' },
-);
+// Invoke npm via Node + npm_execpath: Node refuses to spawn npm.cmd
+// directly on Windows (EINVAL since the CVE-2024-27980 fix).
+const npmArgs = ['ls', '--omit=dev', '--all', '--parseable'];
+const listing = process.env.npm_execpath
+  ? execFileSync(process.execPath, [process.env.npm_execpath, ...npmArgs], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+  : execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', npmArgs, {
+      cwd: root,
+      encoding: 'utf8',
+      shell: process.platform === 'win32',
+    });
 const prodDirs = listing
   .split(/\r?\n/)
   .map((l) => l.trim())
