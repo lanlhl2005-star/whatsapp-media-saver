@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+  <title>WhatsApp Media Saver</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1 id="app-title">WhatsApp Media Saver</h1>
+    <div class="header-actions">
+      <button id="lang-zh" type="button">繁體中文</button>
+      <button id="lang-en" type="button">English</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" data-tab="home" class="tab active" data-i18n="tabHome"></button>
+    <button type="button" data-tab="console" class="tab" data-i18n="tabConsole"></button>
+    <button type="button" data-tab="guide" class="tab" data-i18n="tabGuide"></button>
+    <button type="button" data-tab="settings" class="tab" data-i18n="tabSettings"></button>
+  </nav>
+
+  <main>
+    <!-- Home / linking -->
+    <section id="tab-home" class="panel active">
+      <div id="link-box" class="card hidden">
+        <h2 data-i18n="linkTitle"></h2>
+        <ol class="steps">
+          <li data-i18n="linkStep1"></li>
+          <li data-i18n="linkStep2"></li>
+          <li data-i18n="linkStep3"></li>
+        </ol>
+        <div class="qr-wrap">
+          <img id="qr-img" alt="QR" class="hidden" />
+          <p id="qr-waiting" data-i18n="qrWaiting"></p>
+        </div>
+        <button id="btn-link" type="button" class="primary" data-i18n="btnLink"></button>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="controlTitle"></h2>
+        <div class="row">
+          <button id="btn-start" type="button" class="primary" data-i18n="btnStart"></button>
+          <button id="btn-stop" type="button" data-i18n="btnStop"></button>
+          <button id="btn-open-dir" type="button" data-i18n="btnOpenDir"></button>
+        </div>
+        <dl class="stats">
+          <div><dt data-i18n="statToday"></dt><dd id="stat-today">0</dd></div>
+          <div><dt data-i18n="statLast"></dt><dd id="stat-last">—</dd></div>
+          <div><dt data-i18n="statDir"></dt><dd id="stat-dir">—</dd></div>
+        </dl>
+        <p id="last-error" class="error hidden"></p>
+      </div>
+    </section>
+
+    <!-- Console -->
+    <section id="tab-console" class="panel">
+      <div class="row">
+        <button id="btn-pause" type="button" data-i18n="btnPause"></button>
+        <button id="btn-clear" type="button" data-i18n="btnClear"></button>
+      </div>
+      <pre id="console" aria-live="polite"></pre>
+    </section>
+
+    <!-- Guide -->
+    <section id="tab-guide" class="panel">
+      <div id="guide-body" class="card guide"></div>
+    </section>
+
+    <!-- Settings -->
+    <section id="tab-settings" class="panel">
+      <div class="card">
+        <h2 data-i18n="settingsTitle"></h2>
+        <label class="field">
+          <span data-i18n="setSaveDir"></span>
+          <span class="row">
+            <input id="save-dir" type="text" readonly />
+            <button id="btn-choose-dir" type="button" data-i18n="btnChooseDir"></button>
+          </span>
+        </label>
+        <label class="check">
+          <input id="set-autostart" type="checkbox" />
+          <span data-i18n="setAutoStart"></span>
+        </label>
+        <label class="check">
+          <input id="set-tray" type="checkbox" />
+          <span data-i18n="setTray"></span>
+        </label>
+        <hr />
+        <button id="btn-unlink" type="button" class="danger" data-i18n="btnUnlink"></button>
+        <p class="hint" data-i18n="unlinkHint"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Status bar, fixed bottom-right -->
+  <footer id="statusbar">
+    <span id="status-dot" class="dot stopped"></span>
+    <span id="status-text"></span>
+    <span id="status-saved"></span>
+  </footer>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

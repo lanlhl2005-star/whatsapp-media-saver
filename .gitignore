@@ -16,3 +16,6 @@ heartbeat.json
 .env
 .env.*
 !config.example.json
+vendor/
+build/
+dist/

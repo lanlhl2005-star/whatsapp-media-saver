@@ -266,3 +266,53 @@ Scan within seconds of each **NEW** QR. Optional pairing code:
 ```bat
 npm run link -- --phone 85291234567
 ```
+
+## Windows app (for colleagues, Windows 10/11)
+
+An Electron GUI wraps the same daemon for colleagues who should not need a
+terminal. On first open it shows a QR code to link their own WhatsApp;
+settings (save folder, language 繁體中文/English, auto-start, minimise to
+tray) are stored per-user under `%APPDATA%\WhatsApp Media Saver`, media
+defaults to `Pictures\WhatsApp Media`, and a status bar at the bottom-right
+shows connection state and today's saved count. The daemon runs as a child
+process under a bundled standalone `node.exe` (not Electron-as-node, because
+`better-sqlite3` is native), with auth/state in AppData via the
+`WMS_AUTH_DIR` / `WMS_STATE_DB` / `WMS_HEARTBEAT` / `SAVE_ROOT` env vars.
+
+### Colleague install guide (summary)
+
+1. Run the `WhatsApp Media Saver Setup *.exe` installer. It is unsigned, so
+   SmartScreen may warn about an unknown publisher: **More info → Run anyway**.
+2. Open the app and scan the QR code with WhatsApp → Settings → Linked
+   devices → Link a device.
+3. Pick a save folder in Settings if the default is not wanted; optionally
+   enable auto-start. Closing the window minimises to the tray and saving
+   continues.
+4. Known limitation: **view-once media cannot be saved** — WhatsApp withholds
+   it from linked devices. Deleted-for-everyone media moves to `_deleted`;
+   Channel/newsletter posts are excluded.
+
+Windows 7 is not supported by this build (Node 20 / current Electron);
+a legacy build would be a separate phase.
+
+### Building the installer
+
+On Windows (or via the GitHub Actions workflow
+`.github/workflows/build-windows.yml`, which uploads the installer as an
+artifact):
+
+```bat
+npm ci
+npm test
+npm run app:dist
+```
+
+`app:dist` fetches a checksum-verified standalone Node 20 `node.exe` into
+`vendor/` (`scripts/fetch-node.mjs`), stages the daemon plus production
+`node_modules` into `build/daemon` (`scripts/stage-daemon.mjs`, shipped as
+extraResources so the child `node.exe` can read real files), then runs
+electron-builder to produce the NSIS installer in `dist/`. Build with
+Node 20 so `better-sqlite3`'s binary matches the bundled runtime.
+
+For local GUI development: `npm run app:start` (uses Node from PATH for the
+daemon child).
