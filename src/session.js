@@ -77,6 +77,7 @@ export async function createSocket({
   printQr = true,
   qrImagePath,
   onConnectionUpdate,
+  companionIdentity = 'android',
 }) {
   fs.mkdirSync(authDir, { recursive: true });
   try {
@@ -102,7 +103,10 @@ export async function createSocket({
       keys: makeCacheableSignalKeyStore(state.keys, sockLogger),
     },
     logger: sockLogger,
-    browser: Browsers.appropriate('Desktop'),
+    browser:
+      companionIdentity === 'android' && typeof Browsers.android === 'function'
+        ? Browsers.android('13')
+        : Browsers.appropriate('Desktop'),
     syncFullHistory: false,
     markOnlineOnConnect: false,
     generateHighQualityLinkPreview: false,

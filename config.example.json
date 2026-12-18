@@ -19,5 +19,6 @@
     "ptt",
     "sticker"
   ],
-  "saveNewsletterMedia": false
+  "saveNewsletterMedia": false,
+  "companionIdentity": "android"
 }
