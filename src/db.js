@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /**
  * Build a stable message key string from Baileys WAMessageKey fields.
@@ -67,11 +67,25 @@ function migrate(db) {
       ON sender_text_cache(chat_id, sender, ts DESC);
   `);
 
+  // v2: view-once / deleted-for-everyone segregation
+  const cols = db.prepare('PRAGMA table_info(processed_messages)').all().map((c) => c.name);
+  if (!cols.includes('is_view_once')) {
+    db.exec('ALTER TABLE processed_messages ADD COLUMN is_view_once INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!cols.includes('deleted_at')) {
+    db.exec('ALTER TABLE processed_messages ADD COLUMN deleted_at INTEGER');
+  }
+
   const row = db.prepare('SELECT value FROM meta WHERE key = ?').get('schema_version');
   if (!row) {
     db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(
       'schema_version',
       String(SCHEMA_VERSION),
+    );
+  } else if (Number(row.value) < SCHEMA_VERSION) {
+    db.prepare('UPDATE meta SET value = ? WHERE key = ?').run(
+      String(SCHEMA_VERSION),
+      'schema_version',
     );
   }
 }
@@ -97,10 +111,10 @@ export function upsertProcessed(db, row) {
   db.prepare(
     `INSERT INTO processed_messages (
       msg_key, remote_jid, message_id, from_me, participant, sender, ts,
-      media_type, folder_path, file_path, status, error, retry_count, created_at, updated_at
+      media_type, folder_path, file_path, status, error, retry_count, is_view_once, deleted_at, created_at, updated_at
     ) VALUES (
       @msg_key, @remote_jid, @message_id, @from_me, @participant, @sender, @ts,
-      @media_type, @folder_path, @file_path, @status, @error, @retry_count, @created_at, @updated_at
+      @media_type, @folder_path, @file_path, @status, @error, @retry_count, @is_view_once, @deleted_at, @created_at, @updated_at
     )
     ON CONFLICT(msg_key) DO UPDATE SET
       remote_jid = excluded.remote_jid,
@@ -115,6 +129,8 @@ export function upsertProcessed(db, row) {
       status = excluded.status,
       error = excluded.error,
       retry_count = excluded.retry_count,
+      is_view_once = excluded.is_view_once,
+      deleted_at = excluded.deleted_at,
       updated_at = excluded.updated_at`,
   ).run({
     msg_key: row.msg_key,
@@ -130,6 +146,8 @@ export function upsertProcessed(db, row) {
     status: row.status,
     error: row.error ?? null,
     retry_count: row.retry_count ?? 0,
+    is_view_once: row.is_view_once ? 1 : 0,
+    deleted_at: row.deleted_at ?? null,
     created_at: row.created_at ?? now,
     updated_at: now,
   });
@@ -193,4 +211,26 @@ export function listFailedForRetry(db, limit = 50) {
        LIMIT ?`,
     )
     .all(limit);
+}
+
+
+export function getProcessedByMessage(db, remoteJid, messageId) {
+  return db
+    .prepare(
+      `SELECT * FROM processed_messages
+       WHERE remote_jid = ? AND message_id = ?
+       ORDER BY updated_at DESC LIMIT 1`,
+    )
+    .get(remoteJid, messageId);
+}
+
+export function markProcessedDeleted(db, msgKey, { folderPath, filePath, deletedAt }) {
+  db.prepare(
+    `UPDATE processed_messages
+     SET folder_path = COALESCE(?, folder_path),
+         file_path = COALESCE(?, file_path),
+         deleted_at = ?,
+         updated_at = ?
+     WHERE msg_key = ?`,
+  ).run(folderPath ?? null, filePath ?? null, deletedAt, Math.floor(Date.now() / 1000), msgKey);
 }

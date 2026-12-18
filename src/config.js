@@ -20,7 +20,7 @@ const DEFAULTS = {
   heartbeatPath: 'data/heartbeat.json',
   heartbeatStaleMs: 120_000,
   downloadRetryLimit: 5,
-  mediaTypes: ['image', 'video', 'document'],
+  mediaTypes: ['image', 'video', 'document', 'audio', 'ptt', 'sticker'],
 };
 
 function resolveMaybeRelative(p) {
@@ -56,6 +56,20 @@ export function loadConfig(overrides = {}) {
   if (process.env.WMS_HEARTBEAT) env.heartbeatPath = process.env.WMS_HEARTBEAT;
 
   const merged = { ...DEFAULTS, ...fileCfg, ...env, ...overrides };
+
+  // Older installs may carry the previous default mediaTypes
+  // (image/video/document only) in config.local.json. That exact list was
+  // never a deliberate restriction, so expand it to all media kinds instead
+  // of silently skipping audio, voice notes and stickers after upgrading.
+  // Any other explicit list is respected as-is.
+  const OLD_DEFAULT_MEDIA_TYPES = ['image', 'video', 'document'];
+  if (
+    Array.isArray(merged.mediaTypes) &&
+    merged.mediaTypes.length === OLD_DEFAULT_MEDIA_TYPES.length &&
+    OLD_DEFAULT_MEDIA_TYPES.every((k) => merged.mediaTypes.includes(k))
+  ) {
+    merged.mediaTypes = [...DEFAULTS.mediaTypes];
+  }
 
   const authDir = resolveMaybeRelative(merged.authDir);
   const stateDb = resolveMaybeRelative(merged.stateDb);

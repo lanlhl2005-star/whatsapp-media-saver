@@ -1,6 +1,6 @@
 # WhatsApp media saver (Windows MVP)
 
-Local **linked-device** archive for WhatsApp. Uses [`@whiskeysockets/baileys`](https://github.com/WhiskeySockets/Baileys) over a WebSocket — **no Chromium**, no phone-session takeover. Saves **incoming** images, videos, and documents under:
+Local **linked-device** archive for WhatsApp. Uses [`@whiskeysockets/baileys`](https://github.com/WhiskeySockets/Baileys) over a WebSocket — **no Chromium**, no phone-session takeover. Saves **all incoming media** — images, videos, documents (including Excel and CAD files), audio, voice notes, and stickers — under:
 
 ```text
 F:\Scan\whatsapp media
@@ -139,7 +139,7 @@ Keep a user session available on the always-on machine (interactive logon task).
 
 | Saved | Skipped |
 | --- | --- |
-| Incoming **image**, **video**, **document** | Audio, stickers, voice notes / PTT |
+| Incoming **image**, **video**, **document** (Excel, CAD, PDF, …), **audio**, **voice notes / PTT**, **sticker** | Text-only messages (kept only as naming/context text) |
 | | Outgoing (`fromMe`) media |
 
 ### Layout
@@ -168,6 +168,8 @@ F:\Scan\whatsapp media\
 - Folder timestamp = message send time in **GMT+0800** (`Asia/Hong_Kong`), not PC local TZ.
 - Folder sender = real phone (`+852…`) from `@s.whatsapp.net` / `senderPn` / `participantPn` when available; unresolved WhatsApp LID → `lid_<id>` (never `+<lidDigits>`).
 - File name = **caption** (or document title), else nearest same-sender text within **15 messages or 30 minutes** (`nearestTextMaxMessages` / `nearestTextMaxMinutes`), else original `fileName` stem; sanitized; original extension kept; collisions → `name__2.ext`.
+- **View-once media** is saved under `_view_once\` (same group/sender layout inside), with `flags.json` marking `viewOnce: true`.
+- **Deleted-for-everyone media:** if a saved item is later revoked, its whole per-media folder is moved under `_deleted\` (view-once items become `_deleted\_view_once\...`), `flags.json` records `deletedAt`, and SQLite paths are updated. If the revoke arrives before the download finishes, the item is moved to `_deleted\` as soon as it is saved. Media deleted before it was ever downloaded cannot be recovered.
 - **`description.txt`** (UTF-8, open in Explorer) lists the media **caption** plus same-sender texts in the same chat **before and after** the media: **±15 minutes** and at most **5 texts before + 5 after** (`contextMaxMinutes` / `contextMaxMessages`), chronological with GMT+0800 timestamps. **`meta.json`** stores the same data structured. Written on save; refreshed if later same-sender text arrives in the after-window. Older folders are **not** backfilled.
 
 ## State & secrets

@@ -3,6 +3,8 @@ import path from 'node:path';
 import {
   buildMsgKey,
   getProcessed,
+  getProcessedByMessage,
+  markProcessedDeleted,
   upsertProcessed,
   insertTextCache,
   listRecentTexts,
@@ -11,7 +13,7 @@ import {
   setMeta,
   getMeta,
 } from './db.js';
-import { classifyMessage, shouldSaveMediaKind } from './media-types.js';
+import { classifyMessage, extractRevokeKey, shouldSaveMediaKind } from './media-types.js';
 import {
   extractCaption,
   extractPlainText,
@@ -27,7 +29,7 @@ import {
   buildFileStem,
   extensionFromMeta,
 } from './naming.js';
-import { resolveDestination } from './paths.js';
+import { deletedRelativeDir, resolveDestination } from './paths.js';
 import { downloadToFile } from './session.js';
 import { createDownloadQueue } from './download-queue.js';
 import { touchHeartbeat } from './heartbeat.js';
@@ -86,6 +88,8 @@ export function createPipeline(ctx) {
   const lidPhoneCache = createLidPhoneCache();
   /** @type {Map<string, string>} chatJid -> group subject */
   const groupNames = new Map();
+  // Message keys deleted for everyone before their download finished.
+  const deletedBeforeSave = new Set();
   let catchingUp = false;
 
   async function refreshGroupName(jid) {
@@ -262,6 +266,78 @@ export function createPipeline(ctx) {
     }
   }
 
+
+  function writeFlagsFile(folder, flags) {
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(
+        path.join(folder, 'flags.json'),
+        JSON.stringify(flags, null, 2) + '\n',
+        'utf8',
+      );
+    } catch (err) {
+      logger.warn({ err: err?.message, folder }, 'flags.json write failed');
+    }
+  }
+
+  function moveSavedToDeleted(row) {
+    if (!row?.folder_path) return false;
+    const deletedAt = Math.floor(Date.now() / 1000);
+    const fromDir = path.join(saveRoot, row.folder_path);
+    let targetRelDir = deletedRelativeDir(row.folder_path);
+    let targetDir = path.join(saveRoot, targetRelDir);
+    if (path.resolve(fromDir) === path.resolve(targetDir)) {
+      markProcessedDeleted(db, row.msg_key, { deletedAt });
+      return true;
+    }
+    if (fs.existsSync(targetDir)) {
+      let i = 2;
+      while (fs.existsSync(`${targetDir}__${i}`)) i += 1;
+      targetDir = `${targetDir}__${i}`;
+      targetRelDir = path.relative(saveRoot, targetDir);
+    }
+    try {
+      if (fs.existsSync(fromDir)) {
+        fs.mkdirSync(path.dirname(targetDir), { recursive: true });
+        fs.renameSync(fromDir, targetDir);
+      } else {
+        fs.mkdirSync(targetDir, { recursive: true });
+      }
+    } catch (err) {
+      logger.error({ err: err?.message, msgKey: row.msg_key }, 'move to _deleted failed');
+      return false;
+    }
+    const fileName = row.file_path ? path.basename(row.file_path) : null;
+    markProcessedDeleted(db, row.msg_key, {
+      folderPath: targetRelDir,
+      filePath: fileName ? path.join(targetRelDir, fileName) : null,
+      deletedAt,
+    });
+    writeFlagsFile(targetDir, {
+      viewOnce: Boolean(row.is_view_once),
+      deletedAt: new Date(deletedAt * 1000).toISOString(),
+    });
+    logger.info({ msgKey: row.msg_key, folder: targetRelDir }, 'moved deleted media to _deleted');
+    return true;
+  }
+
+  function handleRevoke(revokedKey) {
+    if (!revokedKey?.remoteJid || !revokedKey?.id) return false;
+    const row = getProcessedByMessage(db, revokedKey.remoteJid, revokedKey.id);
+    if (!row) {
+      // Download may not have started/finished yet; remember by message id.
+      deletedBeforeSave.add(`revoked:${revokedKey.remoteJid}|${revokedKey.id}`);
+      logger.debug({ id: revokedKey.id }, 'revoke for unknown media — remembered');
+      return false;
+    }
+    if (row.status === 'saved') return moveSavedToDeleted(row);
+    deletedBeforeSave.add(row.msg_key);
+    markProcessedDeleted(db, row.msg_key, {
+      deletedAt: Math.floor(Date.now() / 1000),
+    });
+    return true;
+  }
+
   async function handleIncomingMedia(msg) {
     const key = msg.key || {};
     if (key.fromMe) return; // incoming only
@@ -271,9 +347,7 @@ export function createPipeline(ctx) {
     await rememberText(msg);
 
     if (!shouldSaveMediaKind(classified.kind, config.mediaTypes)) {
-      if (['audio', 'sticker', 'ptt'].includes(classified.kind)) {
-        logger.debug({ kind: classified.kind, id: key.id }, 'skip media type');
-      }
+      logger.debug({ kind: classified.kind, id: key.id }, 'skip media type');
       return;
     }
 
@@ -324,6 +398,7 @@ export function createPipeline(ctx) {
       originalFileName,
       mediaType: classified.kind,
       timeZone: config.timezone,
+      category: classified.isViewOnce ? '_view_once' : null,
     });
 
     upsertProcessed(db, {
@@ -340,6 +415,8 @@ export function createPipeline(ctx) {
       status: 'pending',
       error: null,
       retry_count: existing?.retry_count || 0,
+      is_view_once: classified.isViewOnce ? 1 : 0,
+      deleted_at: existing?.deleted_at ?? null,
     });
 
     await queue.enqueue(async () => {
@@ -379,6 +456,8 @@ export function createPipeline(ctx) {
           status: 'saved',
           error: null,
           retry_count: existing?.retry_count || 0,
+          is_view_once: classified.isViewOnce ? 1 : 0,
+          deleted_at: existing?.deleted_at ?? null,
         });
         // Caption + same-sender before/after texts beside the media (Explorer-friendly)
         persistMediaContext({
@@ -392,6 +471,16 @@ export function createPipeline(ctx) {
           mediaTs: ts,
           mediaMessageId: key.id,
         });
+        writeFlagsFile(path.dirname(finalAbs), {
+          viewOnce: Boolean(classified.isViewOnce),
+          deletedAt: null,
+        });
+        const revokedId = `revoked:${chatId}|${key.id}`;
+        if (deletedBeforeSave.has(msgKey) || deletedBeforeSave.has(revokedId) || existing?.deleted_at) {
+          deletedBeforeSave.delete(msgKey);
+          deletedBeforeSave.delete(revokedId);
+          moveSavedToDeleted(getProcessed(db, msgKey));
+        }
         logger.info(
           {
             file: relativeFile,
@@ -424,6 +513,8 @@ export function createPipeline(ctx) {
           status: 'failed',
           error: err?.message || String(err),
           retry_count: retries,
+          is_view_once: classified.isViewOnce ? 1 : 0,
+          deleted_at: existing?.deleted_at ?? null,
         });
         logger.error({ err: err?.message, msgKey, retries }, 'download failed');
       }
@@ -433,6 +524,13 @@ export function createPipeline(ctx) {
   function onMessagesUpsert(upsert) {
     const messages = upsert?.messages || [];
     for (const msg of messages) {
+      const revokedKey = extractRevokeKey(msg.message);
+      if (revokedKey) {
+        try { handleRevoke(revokedKey); } catch (err) {
+          logger.error({ err: err?.message }, 'handleRevoke error');
+        }
+        continue;
+      }
       handleIncomingMedia(msg).catch((err) => {
         logger.error({ err: err?.message }, 'handleIncomingMedia error');
       });
@@ -470,6 +568,20 @@ export function createPipeline(ctx) {
 
   function attach() {
     sock.ev.on('messages.upsert', onMessagesUpsert);
+    sock.ev.on('messages.update', (updates) => {
+      for (const { key, update } of updates || []) {
+        // WAMessageStubType.REVOKE = 1; some builds surface protocolMessage here.
+        const revokedKey =
+          update?.messageStubType === 1
+            ? key
+            : extractRevokeKey(update?.message);
+        if (revokedKey) {
+          try { handleRevoke(revokedKey); } catch (err) {
+            logger.error({ err: err?.message }, 'handleRevoke error');
+          }
+        }
+      }
+    });
     // Cache group subjects when metadata events arrive
     sock.ev.on('groups.update', (updates) => {
       for (const u of updates || []) {
@@ -492,6 +604,7 @@ export function createPipeline(ctx) {
     attach,
     catchUp,
     handleIncomingMedia,
+    handleRevoke,
     queue,
     lidPhoneCache,
   };

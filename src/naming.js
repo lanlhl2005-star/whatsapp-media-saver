@@ -30,6 +30,30 @@ const MIME_TO_EXT = {
   'application/x-zip-compressed': '.zip',
   'text/plain': '.txt',
   'text/csv': '.csv',
+  // Audio / voice notes
+  'audio/ogg': '.ogg',
+  'audio/opus': '.opus',
+  'audio/mpeg': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/aac': '.aac',
+  'audio/amr': '.amr',
+  'audio/flac': '.flac',
+  // CAD and other documents (original filename extension wins when present)
+  'application/acad': '.dwg',
+  'application/x-acad': '.dwg',
+  'application/autocad_dwg': '.dwg',
+  'application/dwg': '.dwg',
+  'application/x-dwg': '.dwg',
+  'image/vnd.dwg': '.dwg',
+  'application/dxf': '.dxf',
+  'image/vnd.dxf': '.dxf',
+  'model/step': '.step',
+  'application/step': '.step',
+  'model/stl': '.stl',
+  'application/sla': '.stl',
 };
 
 /**
@@ -204,12 +228,16 @@ export function extensionFromMeta({ mimetype, fileName, mediaType } = {}) {
       if (/^\.[a-z0-9]{1,12}$/i.test(ext)) return ext;
     }
   }
-  if (mimetype && MIME_TO_EXT[mimetype.toLowerCase()]) {
-    return MIME_TO_EXT[mimetype.toLowerCase()];
+  if (mimetype) {
+    // Strip parameters, e.g. "audio/ogg; codecs=opus" (WhatsApp voice notes)
+    const baseMime = mimetype.toLowerCase().split(';')[0].trim();
+    if (MIME_TO_EXT[baseMime]) return MIME_TO_EXT[baseMime];
   }
   if (mediaType === 'image') return '.jpg';
   if (mediaType === 'video') return '.mp4';
   if (mediaType === 'document') return '.bin';
+  if (mediaType === 'audio' || mediaType === 'ptt') return '.ogg';
+  if (mediaType === 'sticker') return '.webp';
   return '.bin';
 }
 

@@ -38,6 +38,7 @@ export function resolveDestination({
   originalFileName,
   mediaType,
   timeZone,
+  category = null,
 }) {
   const folderProbeParts = [];
   // Build once with a no-op exists to get folder; then check collisions inside that folder.
@@ -55,8 +56,10 @@ export function resolveDestination({
     existsInFolder: () => false,
   });
 
+  const categoryParts = category ? [category] : [];
   const folderAbs = path.join(
     saveRoot,
+    ...categoryParts,
     ...(isGroup ? [draft.covering, draft.perMediaFolder] : [draft.perMediaFolder]),
   );
   fs.mkdirSync(folderAbs, { recursive: true });
@@ -75,9 +78,12 @@ export function resolveDestination({
     existsInFolder: (name) => fs.existsSync(path.join(folderAbs, name)),
   });
 
-  const relativeDir = isGroup
-    ? path.join(final.covering, final.perMediaFolder)
-    : final.perMediaFolder;
+  const relativeDir = path.join(
+    ...categoryParts,
+    ...(isGroup
+      ? [final.covering, final.perMediaFolder]
+      : [final.perMediaFolder]),
+  );
   const relativeFile = path.join(relativeDir, final.fileName);
   const absoluteFile = path.join(saveRoot, relativeFile);
   const absoluteFolder = path.join(saveRoot, relativeDir);
@@ -90,4 +96,12 @@ export function resolveDestination({
     absoluteFolder,
     folderProbeParts,
   };
+}
+
+
+/** Relative folder for a saved item after a delete-for-everyone (revoke). */
+export function deletedRelativeDir(relativeDir) {
+  const parts = String(relativeDir || '').split(path.sep).filter(Boolean);
+  if (parts[0] === '_deleted') return path.join(...parts);
+  return path.join('_deleted', ...parts);
 }

@@ -14,6 +14,7 @@ import QRCode from 'qrcode';
 import pino from 'pino';
 import { pipeline as streamPipeline } from 'node:stream/promises';
 import { createWriteStream } from 'node:fs';
+import { normalizeForDownload } from './media-types.js';
 
 /** @param {object|undefined} lastDisconnect */
 export function getDisconnectStatusCode(lastDisconnect) {
@@ -155,7 +156,10 @@ export async function downloadToFile(sock, waMessage, destPath, logger) {
   }
 
   const stream = await downloadMediaMessage(
-    waMessage,
+    // Video notes / lottie stickers need their keys rewritten for Baileys.
+    waMessage?.message
+      ? { ...waMessage, message: normalizeForDownload(waMessage.message) }
+      : waMessage,
     'stream',
     {},
     {
