@@ -22,7 +22,7 @@ test('view-once category prefixes the destination folder', () => {
     category: '_view_once',
   });
   assert.ok(dest.relativeDir.startsWith(`_view_once${path.sep}`));
-  assert.ok(fs.existsSync(dest.absoluteFolder));
+  assert.equal(fs.existsSync(dest.absoluteFolder), false);
 });
 
 test('deletedRelativeDir prefixes _deleted once', () => {

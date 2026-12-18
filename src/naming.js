@@ -119,8 +119,8 @@ export function folderSenderSegment(raw) {
   const original = String(raw).trim();
   if (!original) return 'unknown';
 
-  // Already a lid_ fallback or unknown
-  if (/^lid_/i.test(original)) {
+  // Already a lid_/jid_ fallback or unknown — idempotent, never jid_jid_
+  if (/^(lid|jid)_/i.test(original)) {
     const cleaned = sanitizeStem(original, { maxLength: 48 });
     return cleaned || 'unknown';
   }
