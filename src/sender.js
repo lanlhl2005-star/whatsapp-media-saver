@@ -83,7 +83,10 @@ export function senderJidCandidates(msg) {
   const key = msg?.key || {};
   const out = [];
   const push = (v) => {
-    if (typeof v === 'string' && v && !out.includes(v)) out.push(v);
+    if (typeof v !== 'string' || !v || out.includes(v)) return;
+    // A group/broadcast/newsletter JID is the chat, never the sender.
+    if (/@(g\.us|broadcast|newsletter)$/i.test(v)) return;
+    out.push(v);
   };
 
   // Baileys 6.7.22 populates explicit phone mirrors when available

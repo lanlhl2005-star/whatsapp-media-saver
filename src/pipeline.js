@@ -340,10 +340,21 @@ export function createPipeline(ctx) {
 
   async function handleIncomingMedia(msg) {
     const key = msg.key || {};
+    const classified = classifyMessage(msg.message);
+    logger.info(
+      {
+        id: key.id,
+        fromMe: Boolean(key.fromMe),
+        chat: key.remoteJid?.split('@')[1] || null,
+        kind: classified.kind,
+        contentType: classified.contentType,
+        viewOnce: classified.isViewOnce,
+      },
+      'incoming message',
+    );
     if (key.fromMe) return; // incoming only
     if (!msg.message) return;
 
-    const classified = classifyMessage(msg.message);
     await rememberText(msg);
 
     if (!shouldSaveMediaKind(classified.kind, config.mediaTypes)) {
@@ -439,7 +450,14 @@ export function createPipeline(ctx) {
           );
           finalAbs = path.join(dest.absoluteFolder, name);
         }
-        fs.renameSync(tmpPath, finalAbs);
+        try {
+          fs.renameSync(tmpPath, finalAbs);
+        } catch (renameErr) {
+          // Cross-device or locked tmp file: copy then remove instead.
+          if (!['EXDEV', 'EPERM', 'EBUSY'].includes(renameErr?.code)) throw renameErr;
+          fs.copyFileSync(tmpPath, finalAbs);
+          fs.unlinkSync(tmpPath);
+        }
         const relativeFile = path.relative(saveRoot, finalAbs);
         const relativeDir = path.relative(saveRoot, path.dirname(finalAbs));
         upsertProcessed(db, {
@@ -495,6 +513,17 @@ export function createPipeline(ctx) {
         /* download / rename failure handled below */
         try {
           if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+        } catch {
+          /* ignore */
+        }
+        // Don't leave an empty per-media folder behind on failure.
+        try {
+          if (
+            fs.existsSync(dest.absoluteFolder) &&
+            fs.readdirSync(dest.absoluteFolder).length === 0
+          ) {
+            fs.rmdirSync(dest.absoluteFolder);
+          }
         } catch {
           /* ignore */
         }

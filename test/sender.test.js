@@ -117,3 +117,16 @@ test('textCacheSenderKey stable for phone folder segment', () => {
     'lid_157161527226406',
   );
 });
+
+test('group JID is never treated as the sender', async () => {
+  const msg = {
+    key: {
+      remoteJid: '120363173317173835@g.us',
+      participant: '120363173317173835@g.us',
+      id: 'X1',
+    },
+  };
+  assert.deepEqual(senderJidCandidates(msg), []);
+  const resolved = await resolveFolderSender(msg, null, createLidPhoneCache());
+  assert.equal(resolved.folderSender, 'unknown');
+});

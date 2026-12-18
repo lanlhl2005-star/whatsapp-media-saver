@@ -133,3 +133,11 @@ test('buildRelativeParts group vs 1:1', () => {
     'family-dinner.jpg',
   ]);
 });
+
+test('folderSenderSegment is idempotent for jid_ fallback', () => {
+  assert.equal(
+    folderSenderSegment('jid_120363173317173835'),
+    'jid_120363173317173835',
+  );
+  assert.equal(folderSenderSegment(folderSenderSegment('120363173317173835@g.us')), 'jid_120363173317173835');
+});

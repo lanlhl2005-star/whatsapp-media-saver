@@ -37,6 +37,9 @@ export function unwrapMessageWithFlags(message) {
   if (message.documentWithCaptionMessage?.message) {
     return unwrapMessageWithFlags(message.documentWithCaptionMessage.message);
   }
+  if (message.editedMessage?.message) {
+    return unwrapMessageWithFlags(message.editedMessage.message);
+  }
   // Lottie (animated) stickers wrap a stickerMessage the same way.
   if (message.lottieStickerMessage?.message) {
     return unwrapMessageWithFlags(message.lottieStickerMessage.message);
@@ -63,7 +66,15 @@ export function extractRevokeKey(message) {
 export function classifyMessage(message) {
   const { message: inner, isViewOnce, isEphemeral } =
     unwrapMessageWithFlags(message);
-  const flags = { isViewOnce, isEphemeral };
+  const contentViewOnce = Boolean(
+    inner?.imageMessage?.viewOnce ||
+      inner?.videoMessage?.viewOnce ||
+      inner?.audioMessage?.viewOnce ||
+      inner?.documentMessage?.viewOnce ||
+      inner?.stickerMessage?.viewOnce ||
+      inner?.ptvMessage?.viewOnce,
+  );
+  const flags = { isViewOnce: isViewOnce || contentViewOnce, isEphemeral };
   if (!inner) return { kind: 'none', content: null, contentType: null, ...flags };
 
   if (inner.imageMessage) {

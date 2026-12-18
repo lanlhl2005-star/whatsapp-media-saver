@@ -62,7 +62,8 @@ export function resolveDestination({
     ...categoryParts,
     ...(isGroup ? [draft.covering, draft.perMediaFolder] : [draft.perMediaFolder]),
   );
-  fs.mkdirSync(folderAbs, { recursive: true });
+  // Do not create the folder yet: a failed download must not leave an
+  // empty per-media folder behind. The pipeline creates it after download.
 
   const final = buildRelativeParts({
     isGroup,

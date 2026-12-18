@@ -99,3 +99,9 @@ test('normalizeForDownload rewrites ptv/lottie keys without mutating input', () 
   const plain = { imageMessage: { url: 'a' } };
   assert.equal(normalizeForDownload(plain), plain);
 });
+
+test('content-level viewOnce flag is detected', () => {
+  const c = classifyMessage({ imageMessage: { viewOnce: true, mimetype: 'image/jpeg' } });
+  assert.equal(c.kind, 'image');
+  assert.equal(c.isViewOnce, true);
+});
