@@ -55,11 +55,17 @@
     "extraResources": [
       {
         "from": "vendor/node.exe",
-        "to": "node.exe"
+        "to": "node.exe",
+        "filter": [
+          "**/*"
+        ]
       },
       {
-        "from": "build/daemon",
-        "to": "daemon"
+        "from": "build/stage",
+        "to": ".",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {
@@ -81,7 +87,8 @@
       "shortcutName": "WhatsApp Media Saver"
     },
     "publish": null,
-    "npmRebuild": false
+    "npmRebuild": false,
+    "afterPack": "scripts/after-pack.cjs"
   },
   "author": "lanlhl2005-star"
 }

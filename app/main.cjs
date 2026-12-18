@@ -8,7 +8,7 @@
  * Config is passed to the child via environment variables pointing into
  * the per-user AppData folder (app.getPath('userData')).
  */
-const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage } =
+const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage, nativeTheme } =
   require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -51,6 +51,7 @@ function settingsPath() {
 const DEFAULT_SETTINGS = {
   saveDir: null, // filled in after app ready (Pictures/WhatsApp Media)
   language: 'zh-TW',
+  theme: 'system', // 'system' | 'light' | 'dark'
   autoStart: false,
   minimizeToTray: true,
 };
@@ -68,12 +69,18 @@ function loadSettings() {
     settings.saveDir = path.join(app.getPath('pictures'), 'WhatsApp Media');
   }
   if (!['zh-TW', 'en'].includes(settings.language)) settings.language = 'zh-TW';
+  if (!['system', 'light', 'dark'].includes(settings.theme)) settings.theme = 'system';
   return settings;
 }
 
 function saveSettings() {
   fs.mkdirSync(userDataDir(), { recursive: true });
   fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2) + '\n', 'utf8');
+}
+
+function applyTheme() {
+  // Drives prefers-color-scheme in the renderer ('system' follows Windows).
+  nativeTheme.themeSource = settings.theme;
 }
 
 function applyAutoStart() {
@@ -318,6 +325,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 560,
     title: 'WhatsApp Media Saver',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121a17' : '#f3f5f4',
     autoHideMenuBar: true,
     show: !process.argv.includes('--hidden'),
     webPreferences: {
@@ -452,9 +460,11 @@ function registerIpc() {
   });
 
   ipcMain.handle('set-setting', async (_event, key, value) => {
-    if (!['language', 'autoStart', 'minimizeToTray'].includes(key)) return settings;
+    if (!['language', 'theme', 'autoStart', 'minimizeToTray'].includes(key)) return settings;
+    if (key === 'theme' && !['system', 'light', 'dark'].includes(value)) return settings;
     settings[key] = value;
     saveSettings();
+    if (key === 'theme') applyTheme();
     if (key === 'autoStart') applyAutoStart();
     if (key === 'language') updateTrayMenu();
     send('status', { ...status, settings });
@@ -491,6 +501,7 @@ if (!gotLock) {
   app.whenReady().then(() => {
     loadSettings();
     saveSettings();
+    applyTheme();
     applyAutoStart();
     registerIpc();
     createWindow();

@@ -309,7 +309,7 @@ npm run app:dist
 
 `app:dist` fetches a checksum-verified standalone Node 20 `node.exe` into
 `vendor/` (`scripts/fetch-node.mjs`), stages the daemon plus production
-`node_modules` into `build/daemon` (`scripts/stage-daemon.mjs`, shipped as
+`node_modules` into `build/stage/daemon` (`scripts/stage-daemon.mjs`, shipped as
 extraResources so the child `node.exe` can read real files), then runs
 electron-builder to produce the NSIS installer in `dist/`. Build with
 Node 20 so `better-sqlite3`'s binary matches the bundled runtime.

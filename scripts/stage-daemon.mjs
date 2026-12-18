@@ -1,9 +1,11 @@
 /**
- * Stage the daemon into build/daemon for packaging as extraResources:
- *   build/daemon/src/          daemon source
- *   build/daemon/config.json   defaults (env vars override per-user paths)
- *   build/daemon/package.json  { "type": "module" } etc.
- *   build/daemon/node_modules/ production dependencies only
+ * Stage the daemon into build/stage/daemon for packaging as extraResources
+ * (nested one level: electron-builder hard-excludes a root node_modules
+ * in its copy filter, but allows daemon/node_modules):
+ *   build/stage/daemon/src/          daemon source
+ *   build/stage/daemon/config.json   defaults (env vars override per-user paths)
+ *   build/stage/daemon/package.json  { "type": "module" } etc.
+ *   build/stage/daemon/node_modules/ production dependencies only
  *
  * The Electron main process spawns vendor/node.exe on
  * resources/daemon/src/index.js, so these files must be real files on
@@ -18,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(root, 'build', 'daemon');
+const out = path.join(root, 'build', 'stage', 'daemon');
 
 function copyDir(src, dest) {
   fs.cpSync(src, dest, { recursive: true });

@@ -25,6 +25,10 @@ const I18N = {
     settingsTitle: '設定',
     setSaveDir: '媒體儲存資料夾',
     btnChooseDir: '選擇資料夾…',
+    setTheme: '主題',
+    themeSystem: '跟隨系統',
+    themeLight: '淺色（白色）',
+    themeDark: '深色',
     setAutoStart: '開機時自動啟動（在系統匣背景運行）',
     setTray: '關閉視窗時縮小到系統匣（繼續儲存）',
     btnUnlink: '取消連結此電腦',
@@ -90,6 +94,10 @@ const I18N = {
     settingsTitle: 'Settings',
     setSaveDir: 'Media save folder',
     btnChooseDir: 'Choose folder…',
+    setTheme: 'Theme',
+    themeSystem: 'Follow system',
+    themeLight: 'Light (white)',
+    themeDark: 'Dark',
     setAutoStart: 'Start automatically when Windows starts (runs in tray)',
     setTray: 'Minimise to tray when window is closed (keep saving)',
     btnUnlink: 'Unlink this PC',
@@ -160,7 +168,21 @@ function applyLanguage() {
   renderStatus();
 }
 
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme() {
+  const pref = ['system', 'light', 'dark'].includes(settings.theme)
+    ? settings.theme
+    : 'system';
+  const resolved = pref === 'system' ? (darkQuery.matches ? 'dark' : 'light') : pref;
+  document.documentElement.dataset.theme = resolved;
+  const select = $('set-theme');
+  if (select && select.value !== pref) select.value = pref;
+}
+darkQuery.addEventListener('change', applyTheme);
+
 function renderStatus() {
+  applyTheme();
   const state = status.state || 'stopped';
   $('status-dot').className = `dot ${state}`;
   $('status-text').textContent = t().state[state] || state;
@@ -224,6 +246,11 @@ $('btn-stop').addEventListener('click', () => window.wms.stopDaemon());
 $('btn-open-dir').addEventListener('click', () => window.wms.openSaveDir());
 $('btn-choose-dir').addEventListener('click', async () => {
   settings.saveDir = await window.wms.chooseSaveDir();
+  renderStatus();
+});
+$('set-theme').addEventListener('change', async (e) => {
+  settings = await window.wms.setSetting('theme', e.target.value);
+  applyTheme();
   renderStatus();
 });
 $('set-autostart').addEventListener('change', async (e) => {
