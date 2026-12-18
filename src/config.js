@@ -23,10 +23,10 @@ const DEFAULTS = {
   mediaTypes: ['image', 'video', 'document', 'audio', 'ptt', 'sticker'],
   // Channel/newsletter posts are promos, not chats — skip unless enabled.
   saveNewsletterMedia: false,
-  // 'android' companion identity receives view-once media; 'desktop' is
-  // web-class and WhatsApp withholds view-once from it. Changing identity
-  // requires re-pairing (delete auth/ and link again).
-  companionIdentity: 'android',
+  // 'desktop' pairs reliably but WhatsApp withholds view-once media from
+  // web-class companions. 'android' may receive view-once, but pairing with
+  // that identity was rejected (401) in live testing on 2026-12-18.
+  companionIdentity: 'desktop',
 };
 
 function resolveMaybeRelative(p) {

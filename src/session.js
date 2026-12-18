@@ -77,7 +77,7 @@ export async function createSocket({
   printQr = true,
   qrImagePath,
   onConnectionUpdate,
-  companionIdentity = 'android',
+  companionIdentity = 'desktop',
 }) {
   fs.mkdirSync(authDir, { recursive: true });
   try {

@@ -108,13 +108,14 @@ npm run link -- --phone 85291234567
 ## View-once media and companion identity
 
 WhatsApp withholds view-once media from web/desktop-class linked devices.
-The default `companionIdentity: "android"` pairs as an Android companion so
-view-once photos/videos/voice notes are delivered and saved under
-`_view_once/`. This is experimental upstream and WhatsApp may close the path;
-Business accounts may be rejected. Platform type is fixed at pairing time, so link with the Android identity
+Setting `companionIdentity: "android"` pairs as an Android companion so
+view-once photos/videos/voice notes may be delivered and saved under
+`_view_once/`. This is experimental: in live testing on 2026-12-18 pairing
+with the Android identity was rejected with 401, so the default is
+`"desktop"` and view-once media is not saved. Platform type is fixed at pairing time, so link with the Android identity
 from the start. To switch an existing session, stop the daemon, delete
 `auth/`, run `npm run link`, then start the daemon. Set
-`companionIdentity: "desktop"` in `config.local.json` to revert.
+`companionIdentity` in `config.local.json` to switch.
 
 ## Always-on: Task Scheduler
 
