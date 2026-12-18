@@ -103,13 +103,12 @@ export async function createSocket({
       keys: makeCacheableSignalKeyStore(state.keys, sockLogger),
     },
     logger: sockLogger,
-    // Pair as desktop (Android identity pairing is rejected with 401),
-    // then announce as Android once registered so view-once is delivered.
+    // Platform type is fixed at pairing time in the device props, so the
+    // Android identity must be used for pairing itself; switching after
+    // registration does not change how WhatsApp classifies the device.
     browser:
-      companionIdentity === 'android' &&
-      state.creds?.registered &&
-      typeof Browsers.android === 'function'
-        ? Browsers.android('13')
+      companionIdentity === 'android' && typeof Browsers.android === 'function'
+        ? Browsers.android('Chrome')
         : Browsers.appropriate('Desktop'),
     syncFullHistory: false,
     markOnlineOnConnect: false,
