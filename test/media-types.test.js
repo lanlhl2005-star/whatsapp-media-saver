@@ -33,3 +33,18 @@ test('unwraps ephemeral / view-once', () => {
   assert.equal(unwrapMessage(wrapped).imageMessage.mimetype, 'image/png');
   assert.equal(classifyMessage(wrapped).kind, 'image');
 });
+
+test('flags view-once and extracts revoke key', async () => {
+  const { extractRevokeKey } = await import('../src/media-types.js');
+  const wrapped = {
+    viewOnceMessageV2: { message: { imageMessage: { mimetype: 'image/jpeg' } } },
+  };
+  assert.equal(classifyMessage(wrapped).isViewOnce, true);
+  assert.equal(classifyMessage({ imageMessage: {} }).isViewOnce, false);
+  const key = { remoteJid: '85291234567@s.whatsapp.net', id: 'ABC123' };
+  assert.deepEqual(
+    extractRevokeKey({ protocolMessage: { type: 0, key } }),
+    key,
+  );
+  assert.equal(extractRevokeKey({ conversation: 'hi' }), null);
+});
