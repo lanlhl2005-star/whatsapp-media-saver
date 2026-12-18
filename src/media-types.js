@@ -37,6 +37,10 @@ export function unwrapMessageWithFlags(message) {
   if (message.documentWithCaptionMessage?.message) {
     return unwrapMessageWithFlags(message.documentWithCaptionMessage.message);
   }
+  // Lottie (animated) stickers wrap a stickerMessage the same way.
+  if (message.lottieStickerMessage?.message) {
+    return unwrapMessageWithFlags(message.lottieStickerMessage.message);
+  }
   return { message, isViewOnce: false, isEphemeral: false };
 }
 
@@ -69,6 +73,10 @@ export function classifyMessage(message) {
     // GIFs often arrive as videoMessage with gifPlayback — treat as video (saved)
     return { kind: 'video', content: inner.videoMessage, contentType: 'videoMessage', ...flags };
   }
+  if (inner.ptvMessage) {
+    // Video notes (round videos) carry a VideoMessage payload under ptvMessage.
+    return { kind: 'video', content: inner.ptvMessage, contentType: 'ptvMessage', ...flags };
+  }
   if (inner.documentMessage) {
     return { kind: 'document', content: inner.documentMessage, contentType: 'documentMessage', ...flags };
   }
@@ -88,6 +96,42 @@ export function classifyMessage(message) {
     return { kind: 'text', content: inner, contentType: 'text', ...flags };
   }
   return { kind: 'other', content: inner, contentType: null, ...flags };
+}
+
+/**
+ * Baileys' downloadMediaMessage does not recognise ptvMessage (video notes)
+ * or lottieStickerMessage, so hand it an equivalent message with those keys
+ * rewritten to videoMessage / stickerMessage. Wrappers (ephemeral,
+ * view-once, document-with-caption) are preserved; the original message
+ * object is not mutated. Returns the input unchanged when nothing matches.
+ */
+export function normalizeForDownload(message) {
+  if (!message || typeof message !== 'object') return message;
+  if (message.ptvMessage) {
+    const { ptvMessage, ...rest } = message;
+    return { ...rest, videoMessage: ptvMessage };
+  }
+  for (const key of [
+    'ephemeralMessage',
+    'viewOnceMessage',
+    'viewOnceMessageV2',
+    'viewOnceMessageV2Extension',
+    'documentWithCaptionMessage',
+    'lottieStickerMessage',
+  ]) {
+    const inner = message[key]?.message;
+    if (!inner) continue;
+    const normalized = normalizeForDownload(inner);
+    if (key === 'lottieStickerMessage') {
+      // The inner content is the sticker itself; drop the wrapper.
+      return normalized;
+    }
+    if (normalized !== inner) {
+      return { ...message, [key]: { ...message[key], message: normalized } };
+    }
+    return message;
+  }
+  return message;
 }
 
 export function shouldSaveMediaKind(kind, allowed = ALL_MEDIA_KINDS) {
