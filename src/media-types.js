@@ -149,3 +149,26 @@ export function shouldSaveMediaKind(kind, allowed = ALL_MEDIA_KINDS) {
   const allow = new Set(allowed?.length ? allowed : [...SAVE_KINDS]);
   return allow.has(kind);
 }
+
+/**
+ * Newsletter/channel media is unencrypted: no mediaKey, plain CDN file at
+ * directPath (or an mmg.whatsapp.net url). Baileys' downloadMediaMessage
+ * always tries to derive decryption keys and fails with
+ * "Cannot derive from empty media key", so return a plain download URL
+ * for such media, or null when normal encrypted download applies.
+ */
+export function plainMediaDownloadUrl(message) {
+  const classified = classifyMessage(message);
+  const content = classified.content;
+  if (!content || typeof content !== 'object') return null;
+  const key = content.mediaKey;
+  const hasKey = key && (typeof key === 'string' ? key.length > 0 : key.length > 0);
+  if (hasKey) return null;
+  if (typeof content.url === 'string' && content.url.startsWith('https://mmg.whatsapp.net/')) {
+    return content.url;
+  }
+  if (typeof content.directPath === 'string' && content.directPath.startsWith('/')) {
+    return `https://mmg.whatsapp.net${content.directPath}`;
+  }
+  return null;
+}

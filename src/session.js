@@ -14,7 +14,7 @@ import QRCode from 'qrcode';
 import pino from 'pino';
 import { pipeline as streamPipeline } from 'node:stream/promises';
 import { createWriteStream } from 'node:fs';
-import { normalizeForDownload } from './media-types.js';
+import { normalizeForDownload, plainMediaDownloadUrl } from './media-types.js';
 
 /** @param {object|undefined} lastDisconnect */
 export function getDisconnectStatusCode(lastDisconnect) {
@@ -153,6 +153,18 @@ export async function downloadToFile(sock, waMessage, destPath, logger) {
     if (fs.existsSync(partPath)) fs.unlinkSync(partPath);
   } catch {
     /* ignore */
+  }
+
+  const plainUrl = plainMediaDownloadUrl(waMessage?.message);
+  if (plainUrl) {
+    // Unencrypted (newsletter/channel) media: plain CDN download.
+    const res = await fetch(plainUrl);
+    if (!res.ok || !res.body) {
+      throw new Error(`plain media download failed: HTTP ${res.status}`);
+    }
+    await streamPipeline(res.body, createWriteStream(partPath));
+    fs.renameSync(partPath, destPath);
+    return destPath;
   }
 
   const stream = await downloadMediaMessage(
