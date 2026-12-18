@@ -92,6 +92,19 @@ export function createPipeline(ctx) {
   const deletedBeforeSave = new Set();
   let catchingUp = false;
 
+  async function refreshNewsletterName(jid) {
+    if (groupNames.has(jid)) return groupNames.get(jid);
+    let name = `newsletter_${jid.split('@')[0]}`;
+    try {
+      const meta = await sock.newsletterMetadata?.('jid', jid);
+      name = meta?.name || meta?.subject || name;
+    } catch (err) {
+      logger.warn({ jid, err: err.message }, 'Could not fetch newsletter metadata');
+    }
+    groupNames.set(jid, name);
+    return name;
+  }
+
   async function refreshGroupName(jid) {
     if (!jidIsGroup(jid)) return null;
     if (groupNames.has(jid)) return groupNames.get(jid);
@@ -396,10 +409,15 @@ export function createPipeline(ctx) {
       originalFileName,
     });
 
-    const groupName = isGroup ? await refreshGroupName(chatId) : null;
+    const isNewsletter = typeof chatId === 'string' && chatId.endsWith('@newsletter');
+    const groupName = isGroup
+      ? await refreshGroupName(chatId)
+      : isNewsletter
+        ? await refreshNewsletterName(chatId)
+        : null;
     const dest = resolveDestination({
       saveRoot,
-      isGroup,
+      isGroup: isGroup || isNewsletter,
       groupName,
       when: ts,
       senderPhone,

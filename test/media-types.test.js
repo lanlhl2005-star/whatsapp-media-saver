@@ -4,6 +4,7 @@ import {
   classifyMessage,
   normalizeForDownload,
   shouldSaveMediaKind,
+  plainMediaDownloadUrl,
   unwrapMessage,
 } from '../src/media-types.js';
 
@@ -104,4 +105,21 @@ test('content-level viewOnce flag is detected', () => {
   const c = classifyMessage({ imageMessage: { viewOnce: true, mimetype: 'image/jpeg' } });
   assert.equal(c.kind, 'image');
   assert.equal(c.isViewOnce, true);
+});
+
+test('plainMediaDownloadUrl for unencrypted newsletter media', () => {
+  assert.equal(
+    plainMediaDownloadUrl({ imageMessage: { directPath: '/m1/v/t62.7118-24/abc' } }),
+    'https://mmg.whatsapp.net/m1/v/t62.7118-24/abc',
+  );
+  assert.equal(
+    plainMediaDownloadUrl({ imageMessage: { url: 'https://mmg.whatsapp.net/m1/x', directPath: '/m1/y' } }),
+    'https://mmg.whatsapp.net/m1/x',
+  );
+  // Encrypted media keeps the normal Baileys path
+  assert.equal(
+    plainMediaDownloadUrl({ imageMessage: { directPath: '/o1/x', mediaKey: 'abc' } }),
+    null,
+  );
+  assert.equal(plainMediaDownloadUrl({ conversation: 'hi' }), null);
 });
