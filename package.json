@@ -80,6 +80,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "WhatsApp Media Saver"
     },
-    "publish": null
-  }
+    "publish": null,
+    "npmRebuild": false
+  },
+  "author": "lanlhl2005-star"
 }
