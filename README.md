@@ -111,8 +111,10 @@ WhatsApp withholds view-once media from web/desktop-class linked devices.
 The default `companionIdentity: "android"` pairs as an Android companion so
 view-once photos/videos/voice notes are delivered and saved under
 `_view_once/`. This is experimental upstream and WhatsApp may close the path;
-Business accounts may be rejected. Changing identity requires re-pairing:
-stop the daemon, delete `auth/`, and run `npm run link` again. Set
+Business accounts may be rejected. Pairing happens with a desktop identity (Android pairing is rejected);
+the Android identity applies from the next connect after linking. To switch
+an existing session, stop the daemon, delete `auth/`, run `npm run link`,
+then start the daemon. Set
 `companionIdentity: "desktop"` in `config.local.json` to revert.
 
 ## Always-on: Task Scheduler

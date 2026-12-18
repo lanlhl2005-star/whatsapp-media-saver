@@ -103,8 +103,12 @@ export async function createSocket({
       keys: makeCacheableSignalKeyStore(state.keys, sockLogger),
     },
     logger: sockLogger,
+    // Pair as desktop (Android identity pairing is rejected with 401),
+    // then announce as Android once registered so view-once is delivered.
     browser:
-      companionIdentity === 'android' && typeof Browsers.android === 'function'
+      companionIdentity === 'android' &&
+      state.creds?.registered &&
+      typeof Browsers.android === 'function'
         ? Browsers.android('13')
         : Browsers.appropriate('Desktop'),
     syncFullHistory: false,
