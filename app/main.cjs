@@ -191,11 +191,12 @@ function handleDaemonLine(line) {
       status.savedToday = 0;
     }
     status.savedToday += 1;
+    status.lastError = null; // a successful save clears the stale error
     status.lastSavedFile = obj.file || null;
     status.lastSavedAt = Date.now();
     send('status', { ...status, settings });
   } else if (level === 'error') {
-    status.lastError = obj.err || msg;
+    status.lastError = `${new Date().toLocaleTimeString()} ${obj.err || msg}`;
     send('status', { ...status, settings });
   }
 }
