@@ -140,7 +140,9 @@ function isLinked() {
     const creds = JSON.parse(
       fs.readFileSync(path.join(authDir(), 'creds.json'), 'utf8'),
     );
-    return Boolean(creds.registered);
+    // QR pairing sets creds.me.id; creds.registered is only set by
+    // pairing-code registration, so accept either as linked.
+    return Boolean(creds.me?.id || creds.registered);
   } catch {
     return false;
   }
