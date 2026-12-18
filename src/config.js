@@ -21,6 +21,8 @@ const DEFAULTS = {
   heartbeatStaleMs: 120_000,
   downloadRetryLimit: 5,
   mediaTypes: ['image', 'video', 'document', 'audio', 'ptt', 'sticker'],
+  // Channel/newsletter posts are promos, not chats — skip unless enabled.
+  saveNewsletterMedia: false,
 };
 
 function resolveMaybeRelative(p) {

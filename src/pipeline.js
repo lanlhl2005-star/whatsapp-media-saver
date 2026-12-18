@@ -367,6 +367,14 @@ export function createPipeline(ctx) {
     );
     if (key.fromMe) return; // incoming only
     if (!msg.message) return;
+    if (
+      !config.saveNewsletterMedia &&
+      typeof key.remoteJid === 'string' &&
+      key.remoteJid.endsWith('@newsletter')
+    ) {
+      logger.debug({ id: key.id }, 'skip newsletter media');
+      return;
+    }
 
     await rememberText(msg);
 
