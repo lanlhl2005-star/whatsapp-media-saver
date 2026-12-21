@@ -169,7 +169,8 @@ hr { border: none; border-top: 1px solid var(--hr); margin: 20px 0; }
   opacity: 0; pointer-events: none; transition: opacity 0.15s ease;
 }
 .gal-cell:hover .gal-show-folder,
-.gal-cell:focus-within .gal-show-folder { opacity: 1; pointer-events: auto; }
+.gal-cell:focus-visible .gal-show-folder,
+.gal-show-folder:focus-visible { opacity: 1; pointer-events: auto; }
 .gal-cell img { width: 100%; height: 120px; object-fit: cover; background: var(--tab-bg); }
 .gal-icon { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 44px; color: var(--muted); background: var(--tab-bg); }
 .gal-label { padding: 6px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

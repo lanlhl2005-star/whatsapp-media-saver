@@ -122,6 +122,9 @@
       showBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         window.wms.galleryShowInFolder(item.id);
+        // Don't leave the button focused (focus-within would keep it visible
+        // after the mouse leaves); keyboard focus still shows it via CSS.
+        e.currentTarget.blur();
       });
       cell.appendChild(showBtn);
       cell.addEventListener('click', () => openViewer(index));
@@ -192,6 +195,10 @@
     clampPan();
     el.style.transition = smooth ? 'transform 0.15s ease-out' : 'none';
     el.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom}) rotate(${rotation}deg)`;
+    const stageEl = $('viewer-stage');
+    if (stageEl && stageEl.style.cursor !== 'grabbing') {
+      stageEl.style.cursor = zoom > 1 ? 'grab' : '';
+    }
   }
   function resetView() { zoom = 1; panX = 0; panY = 0; rotation = 0; applyTransform(true); }
   // Zoom keeping the point under the cursor fixed (Windows Photos style).
@@ -397,18 +404,37 @@
     if (zoom > 1) resetView(); else zoomAt(e.clientX, e.clientY, 2.5);
   });
   let dragging = null;
+  function endDrag() {
+    dragging = null;
+    stage.style.cursor = zoom > 1 ? 'grab' : '';
+  }
+  // Middle-button press would start browser autoscroll; suppress it and
+  // treat middle-drag as pan, same as left-drag.
+  stage.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+  stage.addEventListener('auxclick', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
   stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.button === 1) e.preventDefault();
     if (zoom <= 1) return;
-    dragging = { x: e.clientX - panX, y: e.clientY - panY };
+    if (e.target.closest('video, audio, button, input, select, textarea')) return;
+    dragging = { x: e.clientX - panX, y: e.clientY - panY, pointerId: e.pointerId };
     stage.setPointerCapture(e.pointerId);
+    stage.style.cursor = 'grabbing';
   });
   stage.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!dragging || e.pointerId !== dragging.pointerId) return;
+    if (e.buttons === 0) { endDrag(); return; }
     panX = e.clientX - dragging.x;
     panY = e.clientY - dragging.y;
     applyTransform();
   });
-  stage.addEventListener('pointerup', () => { dragging = null; });
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('pointerleave', () => { if (!dragging) stage.style.cursor = ''; });
 
   document.addEventListener('keydown', (e) => {
     if (viewerIndex < 0) return;
