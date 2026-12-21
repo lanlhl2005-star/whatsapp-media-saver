@@ -93,9 +93,10 @@
         g.className = 'gal-grid';
         wrap.appendChild(g);
       }
-      const cell = document.createElement('button');
-      cell.type = 'button';
+      const cell = document.createElement('div');
       cell.className = 'gal-cell';
+      cell.tabIndex = 0;
+      cell.setAttribute('role', 'button');
       cell.title = [item.fileName, item.caption, item.sender].filter(Boolean).join('\n');
       if (item.kind === 'image') {
         const img = document.createElement('img');
@@ -113,7 +114,20 @@
       label.className = 'gal-label';
       label.textContent = item.caption || item.fileName;
       cell.appendChild(label);
+      const showBtn = document.createElement('button');
+      showBtn.type = 'button';
+      showBtn.className = 'gal-show-folder';
+      showBtn.textContent = `📁 ${t().vShowFolder}`;
+      showBtn.title = t().vShowFolder;
+      showBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.wms.galleryShowInFolder(item.id);
+      });
+      cell.appendChild(showBtn);
       cell.addEventListener('click', () => openViewer(index));
+      cell.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(index); }
+      });
       cell.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         window.wms.galleryShowInFolder(item.id);
@@ -165,11 +179,35 @@
   // ---- Viewer ----
   function currentItem() { return filtered[viewerIndex]; }
 
-  function applyTransform() {
-    const el = $('viewer-media').firstElementChild;
-    if (el) el.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom}) rotate(${rotation}deg)`;
+  function clampPan() {
+    const stageEl = $('viewer-stage');
+    const maxX = Math.max(0, (zoom - 1) * stageEl.clientWidth / 2);
+    const maxY = Math.max(0, (zoom - 1) * stageEl.clientHeight / 2);
+    panX = Math.min(maxX, Math.max(-maxX, panX));
+    panY = Math.min(maxY, Math.max(-maxY, panY));
   }
-  function resetView() { zoom = 1; panX = 0; panY = 0; rotation = 0; applyTransform(); }
+  function applyTransform(smooth) {
+    const el = $('viewer-media').firstElementChild;
+    if (!el) return;
+    clampPan();
+    el.style.transition = smooth ? 'transform 0.15s ease-out' : 'none';
+    el.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom}) rotate(${rotation}deg)`;
+  }
+  function resetView() { zoom = 1; panX = 0; panY = 0; rotation = 0; applyTransform(true); }
+  // Zoom keeping the point under the cursor fixed (Windows Photos style).
+  function zoomAt(clientX, clientY, newZoom) {
+    const clamped = Math.min(8, Math.max(1, newZoom));
+    if (clamped === zoom) return;
+    const rect = $('viewer-media').getBoundingClientRect();
+    const cx = clientX - (rect.left + rect.width / 2);
+    const cy = clientY - (rect.top + rect.height / 2);
+    const ratio = clamped / zoom;
+    panX = cx - (cx - panX) * ratio;
+    panY = cy - (cy - panY) * ratio;
+    zoom = clamped;
+    if (zoom === 1) { panX = 0; panY = 0; }
+    applyTransform(true);
+  }
 
   async function showViewerItem() {
     const item = currentItem();
@@ -352,15 +390,17 @@
   stage.addEventListener('wheel', (e) => {
     if (viewerIndex < 0) return;
     e.preventDefault();
-    zoom = Math.min(8, Math.max(0.2, zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
-    applyTransform();
+    const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; // lines -> px
+    zoomAt(e.clientX, e.clientY, zoom * Math.exp(-delta * 0.0015));
   }, { passive: false });
-  stage.addEventListener('dblclick', () => {
-    if (zoom > 1) resetView(); else { zoom = 2.5; applyTransform(); }
+  stage.addEventListener('dblclick', (e) => {
+    if (zoom > 1) resetView(); else zoomAt(e.clientX, e.clientY, 2.5);
   });
   let dragging = null;
   stage.addEventListener('pointerdown', (e) => {
+    if (zoom <= 1) return;
     dragging = { x: e.clientX - panX, y: e.clientY - panY };
+    stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', (e) => {
     if (!dragging) return;

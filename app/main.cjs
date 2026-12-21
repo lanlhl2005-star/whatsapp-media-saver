@@ -466,7 +466,8 @@ function scanGallery() {
       try { stat = fs.statSync(full); } catch { continue; }
       const isMetaFile = meta && meta.mediaFile === entry.name;
       const rel = path.relative(root, full);
-      const ts = isMetaFile && meta.mediaTs ? Number(meta.mediaTs) : stat.mtimeMs;
+      // mediaTs is WhatsApp seconds; normalize to ms, fall back to file mtime.
+      const ts = galleryLib.normalizeTs(isMetaFile ? meta.mediaTs : null, stat.mtimeMs);
       items.push({
         id: crypto.createHash('sha1').update(full).digest('hex'),
         filePath: full,
@@ -504,13 +505,20 @@ function thumbPathFor(item) {
 
 async function thumbnailDataUrl(item) {
   if (item.kind !== 'image') return null;
+  // nativeImage cannot decode WebP (WhatsApp stickers) and flattens GIF;
+  // serve the original file directly (renderer CSP allows file: images).
+  const ext = path.extname(item.fileName).toLowerCase();
+  if (ext === '.webp' || ext === '.gif') {
+    return require('node:url').pathToFileURL(item.filePath).href;
+  }
   const cached = thumbPathFor(item);
   try {
     return `data:image/jpeg;base64,${fs.readFileSync(cached).toString('base64')}`;
   } catch { /* generate below */ }
   try {
     const img = nativeImage.createFromPath(item.filePath);
-    if (img.isEmpty()) return null;
+    // Undecodable format (e.g. HEIC): fall back to the original file.
+    if (img.isEmpty()) return require('node:url').pathToFileURL(item.filePath).href;
     const { width, height } = img.getSize();
     const scale = Math.min(1, 320 / Math.max(width, height));
     const thumb = scale < 1
@@ -520,7 +528,7 @@ async function thumbnailDataUrl(item) {
     fs.mkdirSync(thumbDir(), { recursive: true });
     fs.writeFileSync(cached, jpeg);
     return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
-  } catch { return null; }
+  } catch { return require('node:url').pathToFileURL(item.filePath).href; }
 }
 
 function registerGalleryIpc() {

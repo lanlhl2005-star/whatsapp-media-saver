@@ -15,6 +15,27 @@ function kindOf(name,mediaType){
   if(m.includes('audio')||m.includes('ptt'))return 'audio';
   return 'document';
 }
+/**
+ * Normalize a timestamp to milliseconds.
+ * WhatsApp mediaTs is in seconds; stat.mtimeMs / Date.now() are milliseconds.
+ * Accepts numbers, numeric strings and ISO date strings. Returns fallback
+ * (itself normalized, else 0) when value is missing/invalid/non-positive.
+ */
+function normalizeTs(value,fallback){
+  let n=null;
+  if(typeof value==='number')n=value;
+  else if(typeof value==='string'&&value.trim()){
+    const s=value.trim();
+    n=/^[+-]?\d+(\.\d+)?$/.test(s)?Number(s):Date.parse(s);
+  }
+  if(n!=null&&Number.isFinite(n)&&n>0){
+    if(n<1e12)return Math.round(n*1000); // seconds
+    if(n>=1e15)return Math.round(n/1000); // microseconds
+    return Math.round(n); // milliseconds
+  }
+  if(fallback!==undefined&&fallback!==value)return normalizeTs(fallback);
+  return 0;
+}
 function normalizeTags(tags){
   if(!Array.isArray(tags))return [];
   const out=[];const seen=new Set();
@@ -69,4 +90,4 @@ function groupByDate(items){
   }
   return groups;
 }
-module.exports={kindOf,normalizeTags,autoTags,allTags,matchesFilters,filterItems,collectTags,groupByDate};
+module.exports={kindOf,normalizeTs,normalizeTags,autoTags,allTags,matchesFilters,filterItems,collectTags,groupByDate};

@@ -41,6 +41,20 @@ test('collectTags counts auto + manual tags', () => {
   assert.equal(tags.find((x) => x.tag === 'Site A').count, 2);
 });
 
+test('normalizeTs converts WhatsApp seconds to ms, keeps ms, falls back', () => {
+  const ms = Date.UTC(2026, 11, 21, 7, 0, 0);
+  assert.equal(lib.normalizeTs(Math.floor(ms / 1000)), ms); // seconds
+  assert.equal(lib.normalizeTs(String(Math.floor(ms / 1000))), ms); // numeric string
+  assert.equal(lib.normalizeTs(ms), ms); // already ms
+  assert.equal(lib.normalizeTs(new Date(ms).toISOString()), ms); // ISO string
+  assert.equal(lib.normalizeTs(null, ms), ms); // fallback mtime
+  assert.equal(lib.normalizeTs(0, ms), ms);
+  assert.equal(lib.normalizeTs('garbage', ms), ms);
+  assert.equal(lib.normalizeTs(undefined), 0);
+  // Regression: seconds must not land in 1970
+  assert.equal(new Date(lib.normalizeTs(1766300400)).getFullYear(), 2025);
+});
+
 test('groupByDate groups consecutive items', () => {
   const groups = lib.groupByDate(items.map((i) => ({ ...i, ts: i.ts + Date.UTC(2026, 11, 21) })));
   assert.equal(groups.length, 1);
