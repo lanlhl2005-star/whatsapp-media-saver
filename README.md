@@ -8,6 +8,20 @@ F:\Scan\whatsapp media
 
 Phone WhatsApp (and Desktop) stay usable as your primary session.
 
+## Gallery （相簿）
+
+The Windows app has a **Gallery / 相簿** tab: browse saved media in a thumbnail
+grid grouped by date; filter by search text (caption/sender/chat/tags), date
+range, chat, media type, and tag chips (auto tags from chat/sender/type/
+view-once/deleted plus your own manual tags, stored in each folder's
+`meta.json` `tags` array). Click a thumbnail for a Windows-Photos-style
+viewer: previous/next (arrow keys), filmstrip, mouse-wheel zoom, drag to pan,
+double-click zoom, rotate, slideshow, info panel with tag editor, copy image,
+open with system app, and **Show in folder** (right-click a thumbnail also
+does this). There is deliberately **no delete button** — use Show in folder
+and delete in Explorer yourself. Videos play inline; documents/audio open
+with the system app.
+
 > **Cloud / CI note:** Do **not** scan a QR from this cloud agent. Copy the app to your always-on Windows PC and run `npm run link` there.
 
 ## Requirements

@@ -3,6 +3,19 @@
 const I18N = {
   'zh-TW': {
     tabHome: '主頁',
+    tabGallery: '相簿',
+    galAllKinds: '全部類型', galKindImage: '相片', galKindVideo: '影片',
+    galKindAudio: '錄音', galKindDoc: '文件', galFrom: '由', galTo: '至',
+    galRefresh: '重新整理', galEmpty: '沒有符合條件的媒體。',
+    galSearch: '搜尋說明、傳送者、群組、標籤…',
+    galAllChats: '全部群組／聯絡人', galCount: (n, total) => `${n} / ${total} 個項目`,
+    galLoading: '載入中…',
+    vRotate: '旋轉', vSlideshow: '投影片', vCopy: '複製圖片',
+    vShowFolder: '在資料夾中顯示', vOpen: '用系統程式開啟',
+    vInfo: '資訊', vClose: '關閉', vCopied: '已複製',
+    vSender: '傳送者', vChat: '群組／聯絡人', vTime: '時間',
+    vCaption: '說明', vPath: '路徑', vTags: '標籤',
+    vAddTag: '新增標籤後按 Enter', vNearby: '附近訊息',
     tabConsole: '主控台',
     tabGuide: '使用指南',
     tabSettings: '設定',
@@ -58,6 +71,11 @@ const I18N = {
       <p>預設在「圖片\\WhatsApp Media」。群組媒體按群組名稱分類；
       被對方「為所有人刪除」的媒體會搬到 <b>_deleted</b> 資料夾；
       WhatsApp 頻道（Channel）的貼文不會儲存。</p>
+      <h3>相簿</h3>
+      <p>「相簿」分頁可瀏覽已儲存的媒體：用搜尋、日期、群組、類型和標籤篩選，
+      點選縮圖開啟大圖（左右鍵切換、滾輪縮放、拖曳移動、旋轉、投影片）。
+      可在資訊面板自行加標籤，方便日後搜尋。程式不提供刪除功能；
+      如要刪除，按「在資料夾中顯示」，在檔案總管自行刪除。</p>
       <h3>已知限制</h3>
       <p><b>一次性（view-once）相片/影片無法儲存。</b>WhatsApp 不會把一次性媒體傳送到
       連結裝置（電腦），只能在手機上開啟，這是 WhatsApp 的限制，不是程式故障。
@@ -72,6 +90,19 @@ const I18N = {
   },
   en: {
     tabHome: 'Home',
+    tabGallery: 'Gallery',
+    galAllKinds: 'All types', galKindImage: 'Photos', galKindVideo: 'Videos',
+    galKindAudio: 'Audio', galKindDoc: 'Documents', galFrom: 'From', galTo: 'To',
+    galRefresh: 'Refresh', galEmpty: 'No media matches the filters.',
+    galSearch: 'Search caption, sender, chat, tags…',
+    galAllChats: 'All chats', galCount: (n, total) => `${n} / ${total} items`,
+    galLoading: 'Loading…',
+    vRotate: 'Rotate', vSlideshow: 'Slideshow', vCopy: 'Copy image',
+    vShowFolder: 'Show in folder', vOpen: 'Open with system app',
+    vInfo: 'Info', vClose: 'Close', vCopied: 'Copied',
+    vSender: 'Sender', vChat: 'Chat', vTime: 'Time',
+    vCaption: 'Caption', vPath: 'Path', vTags: 'Tags',
+    vAddTag: 'Add a tag, press Enter', vNearby: 'Nearby messages',
     tabConsole: 'Console',
     tabGuide: 'Guide',
     tabSettings: 'Settings',
@@ -131,6 +162,12 @@ const I18N = {
       <p>By default <b>Pictures\\WhatsApp Media</b>. Group media is filed by group name;
       media deleted for everyone is moved to the <b>_deleted</b> folder;
       WhatsApp Channel posts are not saved.</p>
+      <h3>Gallery</h3>
+      <p>The Gallery tab browses saved media: filter by search, date, chat, type
+      and tags; click a thumbnail for the large viewer (arrow keys to move,
+      mouse wheel to zoom, drag to pan, rotate, slideshow). Add your own tags
+      in the info panel to find things later. There is no delete button —
+      use "Show in folder" and delete it yourself in Explorer.</p>
       <h3>Known limitation</h3>
       <p><b>View-once photos/videos cannot be saved.</b> WhatsApp does not deliver
       view-once media to linked devices (computers) — it can only be opened on the
