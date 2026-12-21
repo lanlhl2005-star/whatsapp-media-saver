@@ -8,11 +8,13 @@
  * Config is passed to the child via environment variables pointing into
  * the per-user AppData folder (app.getPath('userData')).
  */
-const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage, nativeTheme } =
+const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage, nativeTheme, clipboard } =
   require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const galleryLib = require('./gallery-lib.cjs');
 
 const isPackaged = app.isPackaged;
 
@@ -423,9 +425,159 @@ function createTray() {
 }
 
 // ---------------------------------------------------------------------------
+// Gallery: index scan, thumbnails, tags (meta.json), show-in-folder
+// ---------------------------------------------------------------------------
+const MEDIA_EXT = new Set(['.jpg','.jpeg','.png','.gif','.webp','.bmp','.heic','.heif',
+  '.mp4','.mov','.mkv','.webm','.avi','.3gp','.ogg','.opus','.mp3','.m4a','.wav','.aac',
+  '.pdf','.doc','.docx','.xls','.xlsx','.ppt','.pptx','.zip','.dwg','.dxf','.txt','.csv']);
+let galleryCache = null; // { saveDir, items }
+
+function thumbDir() { return path.join(userDataDir(), 'gallery-thumbs'); }
+
+function chatNameFromPath(filePath) {
+  // Layout: <saveDir>/[group|sender]/... or <saveDir>/YYYY-MM-DD/<chat>/...
+  const rel = path.relative(settings.saveDir, filePath);
+  const parts = rel.split(path.sep).filter(Boolean);
+  const skip = new Set(['_deleted', '_view_once']);
+  for (const part of parts.slice(0, -1)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(part) || skip.has(part)) continue;
+    return part;
+  }
+  return parts.length > 1 ? parts[0] : '';
+}
+
+function scanGallery() {
+  const root = settings.saveDir;
+  const items = [];
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    let meta = null;
+    try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch { /* none */ }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { stack.push(full); continue; }
+      const ext = path.extname(entry.name).toLowerCase();
+      if (!MEDIA_EXT.has(ext)) continue;
+      if (['description.txt'].includes(entry.name)) continue;
+      let stat;
+      try { stat = fs.statSync(full); } catch { continue; }
+      const isMetaFile = meta && meta.mediaFile === entry.name;
+      const rel = path.relative(root, full);
+      const ts = isMetaFile && meta.mediaTs ? Number(meta.mediaTs) : stat.mtimeMs;
+      items.push({
+        id: crypto.createHash('sha1').update(full).digest('hex'),
+        filePath: full,
+        folderPath: dir,
+        fileName: entry.name,
+        kind: galleryLib.kindOf(entry.name, isMetaFile ? meta.mediaType : null),
+        ts,
+        size: stat.size,
+        chatId: isMetaFile ? meta.chatId || null : null,
+        chatName: chatNameFromPath(full),
+        sender: isMetaFile ? meta.sender || null : null,
+        caption: isMetaFile ? meta.caption || null : null,
+        lines: isMetaFile && Array.isArray(meta.lines) ? meta.lines : [],
+        tags: isMetaFile ? galleryLib.normalizeTags(meta.tags) : [],
+        viewOnce: rel.split(path.sep).includes('_view_once'),
+        deleted: rel.split(path.sep).includes('_deleted'),
+        hasMeta: Boolean(isMetaFile),
+      });
+    }
+  }
+  items.sort((a, b) => b.ts - a.ts);
+  galleryCache = { saveDir: root, items };
+  return items;
+}
+
+function galleryItems(refresh) {
+  if (refresh || !galleryCache || galleryCache.saveDir !== settings.saveDir) return scanGallery();
+  return galleryCache.items;
+}
+
+function thumbPathFor(item) {
+  const key = crypto.createHash('sha1').update(`${item.filePath}|${item.size}|${item.ts}`).digest('hex');
+  return path.join(thumbDir(), `${key}.jpg`);
+}
+
+async function thumbnailDataUrl(item) {
+  if (item.kind !== 'image') return null;
+  const cached = thumbPathFor(item);
+  try {
+    return `data:image/jpeg;base64,${fs.readFileSync(cached).toString('base64')}`;
+  } catch { /* generate below */ }
+  try {
+    const img = nativeImage.createFromPath(item.filePath);
+    if (img.isEmpty()) return null;
+    const { width, height } = img.getSize();
+    const scale = Math.min(1, 320 / Math.max(width, height));
+    const thumb = scale < 1
+      ? img.resize({ width: Math.round(width * scale), height: Math.round(height * scale) })
+      : img;
+    const jpeg = thumb.toJPEG(80);
+    fs.mkdirSync(thumbDir(), { recursive: true });
+    fs.writeFileSync(cached, jpeg);
+    return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  } catch { return null; }
+}
+
+function registerGalleryIpc() {
+  ipcMain.handle('gallery-list', (_e, refresh) => {
+    const items = galleryItems(Boolean(refresh));
+    return {
+      items,
+      chats: [...new Set(items.map((i) => i.chatName).filter(Boolean))].sort(),
+      tags: galleryLib.collectTags(items),
+    };
+  });
+  ipcMain.handle('gallery-thumb', async (_e, id) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    return item ? thumbnailDataUrl(item) : null;
+  });
+  ipcMain.handle('gallery-file-url', (_e, id) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    if (!item) return null;
+    // file:// URL for viewer <img>/<video>; renderer CSP allows file: media.
+    return require('node:url').pathToFileURL(item.filePath).href;
+  });
+  ipcMain.handle('gallery-set-tags', (_e, id, tags) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    if (!item) return null;
+    const metaPath = path.join(item.folderPath, 'meta.json');
+    let meta = {};
+    try { meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); } catch { /* create */ }
+    meta.tags = galleryLib.normalizeTags(tags);
+    if (!meta.mediaFile) meta.mediaFile = item.fileName;
+    fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
+    item.tags = meta.tags;
+    return item.tags;
+  });
+  ipcMain.handle('gallery-show-in-folder', (_e, id) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    if (item) shell.showItemInFolder(item.filePath);
+    return Boolean(item);
+  });
+  ipcMain.handle('gallery-open-external', (_e, id) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    return item ? shell.openPath(item.filePath) : 'not found';
+  });
+  ipcMain.handle('gallery-copy-image', (_e, id) => {
+    const item = galleryItems(false).find((i) => i.id === id);
+    if (!item || item.kind !== 'image') return false;
+    const img = nativeImage.createFromPath(item.filePath);
+    if (img.isEmpty()) return false;
+    clipboard.writeImage(img);
+    return true;
+  });
+}
+
+// ---------------------------------------------------------------------------
 // IPC
 // ---------------------------------------------------------------------------
 function registerIpc() {
+  registerGalleryIpc();
   ipcMain.handle('get-state', () => ({
     status: { ...status, linked: isLinked() },
     settings,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+        content="default-src 'self'; img-src 'self' data: file:; media-src 'self' file:; style-src 'self'; script-src 'self'" />
   <title>WhatsApp Media Saver</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -18,6 +18,7 @@
 
   <nav class="tabs">
     <button type="button" data-tab="home" class="tab active" data-i18n="tabHome"></button>
+    <button type="button" data-tab="gallery" class="tab" data-i18n="tabGallery"></button>
     <button type="button" data-tab="console" class="tab" data-i18n="tabConsole"></button>
     <button type="button" data-tab="guide" class="tab" data-i18n="tabGuide"></button>
     <button type="button" data-tab="settings" class="tab" data-i18n="tabSettings"></button>
@@ -55,6 +56,53 @@
         <p id="last-error" class="error hidden"></p>
       </div>
     </section>
+
+    <!-- Gallery -->
+    <section id="tab-gallery" class="panel">
+      <div class="card gallery-card">
+        <div class="gallery-filters">
+          <input id="gal-search" type="search" />
+          <select id="gal-chat"></select>
+          <select id="gal-kind">
+            <option value="" data-i18n="galAllKinds"></option>
+            <option value="image" data-i18n="galKindImage"></option>
+            <option value="video" data-i18n="galKindVideo"></option>
+            <option value="audio" data-i18n="galKindAudio"></option>
+            <option value="document" data-i18n="galKindDoc"></option>
+          </select>
+          <label><span data-i18n="galFrom"></span> <input id="gal-from" type="date" /></label>
+          <label><span data-i18n="galTo"></span> <input id="gal-to" type="date" /></label>
+          <button id="gal-refresh" type="button" data-i18n="galRefresh"></button>
+          <span id="gal-count" class="hint"></span>
+        </div>
+        <div id="gal-tags" class="gal-tags"></div>
+        <div id="gal-grid" class="gal-grid-wrap"></div>
+        <p id="gal-empty" class="hint hidden" data-i18n="galEmpty"></p>
+      </div>
+    </section>
+
+    <!-- Viewer overlay -->
+    <div id="viewer" class="viewer hidden">
+      <div class="viewer-bar">
+        <span id="viewer-title"></span>
+        <span class="viewer-actions">
+          <button id="v-rotate" type="button" data-i18n="vRotate"></button>
+          <button id="v-slideshow" type="button" data-i18n="vSlideshow"></button>
+          <button id="v-copy" type="button" data-i18n="vCopy"></button>
+          <button id="v-show-folder" type="button" data-i18n="vShowFolder"></button>
+          <button id="v-open" type="button" data-i18n="vOpen"></button>
+          <button id="v-info-btn" type="button" data-i18n="vInfo"></button>
+          <button id="v-close" type="button" data-i18n="vClose"></button>
+        </span>
+      </div>
+      <div class="viewer-stage" id="viewer-stage">
+        <button id="v-prev" type="button" class="viewer-nav">&#8249;</button>
+        <div id="viewer-media"></div>
+        <button id="v-next" type="button" class="viewer-nav">&#8250;</button>
+        <aside id="viewer-info" class="viewer-info hidden"></aside>
+      </div>
+      <div id="viewer-film" class="viewer-film"></div>
+    </div>
 
     <!-- Console -->
     <section id="tab-console" class="panel">
@@ -112,5 +160,6 @@
   </footer>
 
   <script src="renderer.js"></script>
+  <script src="gallery.js"></script>
 </body>
 </html>
